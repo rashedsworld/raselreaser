@@ -57,3 +57,10 @@ so the voice reads from stored text and a book OCR'd on one device is readable o
 
 **Menu → "Reading text (Bangla)"** shows exactly what is spoken for the current page, lets you correct it (saved to MongoDB and used from then on),
 re-read the page with OCR, or start listening. **Settings → Read aloud → Old Bangla fonts**: *Convert* (default) or *Use OCR*.
+
+## Text (.txt) files — v2.2
+Choose or drop a `.txt` file the same way as a PDF. `textdoc.js` lays the text out as book pages, so everything works on it:
+page turning, **Bangla read-aloud with word / sentence highlighting**, search, bookmarks, notes, "Reading text" window, and the MongoDB text store.
+- Encoding is detected: UTF-8 (with or without BOM), UTF-16, or old ANSI files (Windows-1252 — an old Bijoy `.txt` is converted to Unicode too).
+- Blank lines are paragraph breaks and always end a sentence, so headings and lines without "।" are not run together.
+- Text files can be kept on the cloud shelf like PDFs; limit 6 MB per text file. "Download original" gives back the .txt.

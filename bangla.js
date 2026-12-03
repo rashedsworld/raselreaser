@@ -152,7 +152,8 @@
     const text = out.map(i => i.str).join(' ');
     const legacy = bijoyItems > 0;
     let junk = isJunk(text);
-    if (legacy && (opts.legacyMode === 'ocr' || unknown > 0)) junk = true;       // unsure → let OCR read the picture of the page
+    if (legacy && (opts.legacyMode === 'ocr' || unknown > 0)) junk = true;
+    if (page && page.isText) junk = false;                                        // a text file has no page image for OCR to fall back on       // unsure → let OCR read the picture of the page
     const kind = junk ? 'junk' : legacy ? 'bijoy' : count(text, BN_RE) > 2 ? 'bn' : 'text';
     return { items: out, kind, legacy, junk, unknown, known };
   }

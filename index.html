@@ -85,9 +85,9 @@
 
     <div class="open-card">
       <label id="dropZone" class="drop-zone">
-        <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+        <input type="file" id="fileInput" accept="application/pdf,.pdf,text/plain,.txt" hidden>
         <svg class="ic"><use href="#i-upload"/></svg>
-        <span><b>Choose a PDF</b> from your device or drop it here</span>
+        <span><b>Choose a PDF or text (.txt) file</b> from your device or drop it here</span>
       </label>
       <div class="or"><span>or paste a link</span></div>
       <form id="linkForm" class="link-form" autocomplete="off">
@@ -168,7 +168,7 @@
           <button data-act="exporttxt"><svg class="ic"><use href="#i-download"/></svg>Export all text (.txt)</button>
           <hr>
           <button data-act="cloud"><svg class="ic"><use href="#i-upload"/></svg>Save to cloud shelf</button>
-          <button data-act="download"><svg class="ic"><use href="#i-download"/></svg>Download PDF</button>
+          <button data-act="download"><svg class="ic"><use href="#i-download"/></svg>Download original (PDF / TXT)</button>
           <button data-act="print"><svg class="ic"><use href="#i-print"/></svg>Open original / Print</button>
           <button data-act="share"><svg class="ic"><use href="#i-share"/></svg>Copy share link</button>
           <hr>
@@ -489,6 +489,7 @@
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="app.js"></script>
 <script src="bangla.js"></script>
+<script src="textdoc.js"></script>
 <script src="ocr.js"></script>
 <script src="tools.js"></script>
 <script src="cloud.js"></script>

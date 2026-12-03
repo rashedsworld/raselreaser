@@ -58,7 +58,7 @@ const S = {
   autoTimer: null, tts: false, ttsGen: 0, ttsT: null,
   lastTurn: Date.now(), lastFirst: 0, lastCount: 1, dwell: [], lastWheel: 0,
   suppressScroll: false, endToast: false, ocr: {}, nat: {}, hls: {}, pen: false, ocrHinted: false,
-  bn: {}, saved: {}, pgs: {}, ttsUnits: [], ttsPages: [], ttsIdx: 0, ttsKey: '', ttsPaused: false, ttsSent: null, ttsWord: null, ttsEst: 0, ttsScrollAt: 0, ttsUt: null
+  isText: false, bn: {}, saved: {}, pgs: {}, ttsUnits: [], ttsPages: [], ttsIdx: 0, ttsKey: '', ttsPaused: false, ttsSent: null, ttsWord: null, ttsEst: 0, ttsScrollAt: 0, ttsUt: null
 };
 
 /* ---------- DOM ---------- */
@@ -300,12 +300,13 @@ function loadFromInput(raw, startPage) {
 
 async function openLocal(file) {
   if (!file) return;
-  if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { toast('Please choose a PDF file'); return; }
+  const isTxt = /\.txt$/i.test(file.name) || (file.type === 'text/plain' && !/\.pdf$/i.test(file.name));
+  if (!isTxt && file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { toast('Please choose a PDF or a text (.txt) file'); return; }
   loader.show('Opening your book');
   loader.step('Reading file…');
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    await openPdf(bytes, { key: `local:${file.name}:${file.size}`, title: file.name, source: { type: 'local', name: file.name, size: file.size } });
+    await openPdf(bytes, { key: `local:${file.name}:${file.size}`, title: file.name, source: { type: 'local', name: file.name, size: file.size }, doc: isTxt ? await TXT.fromBytes(bytes, file.name) : null });
     if (S.pdf) hook('cloudAfterLocal', file, bytes);
   } catch (e) { loader.hide(); showLoadError(e); }
 }
@@ -330,21 +331,24 @@ async function openPdf(bytes, meta) {
   loader.step('Preparing your book…'); loader.progress(1);
   try {
     closeDoc();
-    const task = pdfjsLib.getDocument({
-      data: bytes.slice(),
-      cMapUrl: PDFJS_CDN + '/cmaps/', cMapPacked: true,
-      standardFontDataUrl: PDFJS_CDN + '/standard_fonts/'
-    });
-    task.onPassword = (update, reason) => {
-      const pw = prompt(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD ? 'Wrong password, try again:' : 'This PDF is password‑protected. Enter password:');
-      if (pw === null) task.destroy(); else update(pw);
-    };
-    const pdf = await task.promise;
+    let pdf = meta.doc;                                    // a text file arrives as a ready-made document (textdoc.js)
+    if (!pdf) {
+      const task = pdfjsLib.getDocument({
+        data: bytes.slice(),
+        cMapUrl: PDFJS_CDN + '/cmaps/', cMapPacked: true,
+        standardFontDataUrl: PDFJS_CDN + '/standard_fonts/'
+      });
+      task.onPassword = (update, reason) => {
+        const pw = prompt(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD ? 'Wrong password, try again:' : 'This PDF is password‑protected. Enter password:');
+        if (pw === null) task.destroy(); else update(pw);
+      };
+      pdf = await task.promise;
+    }
 
-    S.pdf = pdf; S.n = pdf.numPages; S.bytes = bytes; S.key = meta.key; S.source = meta.source;
+    S.pdf = pdf; S.isText = !!pdf.isText; S.n = pdf.numPages; S.bytes = bytes; S.key = meta.key; S.source = meta.source;
     let title = meta.title;
     if (!title) { try { const md = await pdf.getMetadata(); title = md && md.info && md.info.Title; } catch { } }
-    S.title = (title || 'Untitled document').replace(/\.pdf$/i, '');
+    S.title = (title || 'Untitled document').replace(/\.(pdf|txt)$/i, '');
 
     const p1 = await pdf.getPage(1);
     const vp = p1.getViewport({ scale: 1 });
@@ -359,7 +363,7 @@ async function openPdf(bytes, meta) {
 
     $('#docTitle').textContent = S.title;
     $('#docTitle').title = S.title;
-    $('#docMeta').textContent = `${S.n} pages${meta.source.type === 'drive' ? ' · Google Drive' : meta.source.type === 'local' ? ' · Local file' : meta.source.type === 'cloud' ? ' · Cloud shelf' : ''}`;
+    $('#docMeta').textContent = `${S.n} pages${meta.source.type === 'drive' ? ' · Google Drive' : meta.source.type === 'local' ? (S.isText ? ' · Text file' : ' · Local file') : meta.source.type === 'cloud' ? ' · Cloud shelf' : ''}`;
     $('#pageTotal').textContent = S.n;
     el.scrubber.max = S.n;
     document.title = S.title + ' — Folio';
@@ -1123,7 +1127,7 @@ async function pageText(i) {
   for (const it of items) {
     if (last) {
       const sameLine = Math.abs(it.transform[5] - last.transform[5]) < 2;
-      if (!sameLine) text += '\n';
+      if (!sameLine) text += (Math.abs(it.transform[5] - last.transform[5]) > Math.abs(it.transform[0] || 10) * 2.4 ? '\n\n' : '\n');   // a big vertical gap = new paragraph
       else {
         const gap = it.transform[4] - (last.transform[4] + last.width);
         if (gap > Math.abs(last.transform[0] || 10) * 0.15 && !text.endsWith(' ') && !it.str.startsWith(' ')) text += ' ';
@@ -1393,7 +1397,9 @@ function sentenceUnits(page, text) {
     if (prev && ABBR.test(text.slice(prev[0], prev[1]).trim())) prev[1] = end; else rs.push([m.index, end]);
   }
   const out = [];
-  for (let [a, b] of rs) {
+  const paras = [];                                                     // a paragraph break always ends a sentence (headings, lines without "।")
+  for (const [a, b] of rs) { let from = a, m2; const re = /\n[ \t]*\n/g; re.lastIndex = a; while ((m2 = re.exec(text)) && m2.index < b - 1) { if (m2.index > from) paras.push([from, m2.index]); from = m2.index + m2[0].length; } if (from < b) paras.push([from, b]); }
+  for (let [a, b] of paras) {
     while (b - a > 240) { // very long sentences are spoken in pieces (browsers cut long utterances)
       const seg = text.slice(a, a + 240); let k = Math.max(seg.lastIndexOf(', '), seg.lastIndexOf('; '), seg.lastIndexOf('— '));
       if (k < 100) k = seg.lastIndexOf(' '); if (k < 40) k = 239;
@@ -1706,9 +1712,9 @@ function downloadBlob(blob, name) {
 }
 function menuAction(act) {
   $('#moreMenu').hidden = true;
-  if (act === 'download' && S.bytes) downloadBlob(new Blob([S.bytes], { type: 'application/pdf' }), (S.title || 'document') + '.pdf');
+  if (act === 'download' && S.bytes) downloadBlob(new Blob([S.bytes], { type: S.isText ? 'text/plain;charset=utf-8' : 'application/pdf' }), (S.title || 'document') + (S.isText ? '.txt' : '.pdf'));
   if (act === 'print' && S.bytes) {
-    const url = URL.createObjectURL(new Blob([S.bytes], { type: 'application/pdf' }));
+    const url = URL.createObjectURL(new Blob([S.bytes], { type: S.isText ? 'text/plain;charset=utf-8' : 'application/pdf' }));
     if (!window.open(url, '_blank')) toast('Allow pop‑ups to open the original');
   }
   if (act === 'share') {

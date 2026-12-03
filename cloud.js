@@ -106,7 +106,8 @@ async function cloudOpen(id, startPage) {
       const buf = new Uint8Array(await (await cloudApi(`chunk?id=${id}&n=${i}`, { signal: ctrl.signal })).arrayBuffer());
       out.set(buf, off); off += buf.length; loader.progress((i + 1) / f.chunks * 0.9);
     }
-    await openPdf(out, { key: `local:${f.name}:${f.size}`, title: f.name, startPage, source: { type: 'cloud', id, name: f.name, size: f.size } });
+    const doc = /\.txt$/i.test(f.name) ? await TXT.fromBytes(out, f.name) : null;
+    await openPdf(out, { key: `local:${f.name}:${f.size}`, title: f.name, startPage, doc, source: { type: 'cloud', id, name: f.name, size: f.size } });
     return true;
   } catch (e) {
     loader.hide();
@@ -126,7 +127,7 @@ function cloudMenu(act) {
   if (act !== 'cloud') return;
   if (!S.bytes) return;
   if (!CLOUD.on) { toast('Cloud shelf is not available here'); return; }
-  cloudUpload((S.title || 'book') + '.pdf', S.bytes);
+  cloudUpload((S.source && S.source.name) || (S.title || 'book') + (S.isText ? '.txt' : '.pdf'), S.bytes);
 }
 
 /* ---------- wiring ---------- */
