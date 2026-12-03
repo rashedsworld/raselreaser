@@ -1,8 +1,8 @@
 {
-  "name": "folio-pdf-reader",
-  "version": "2.2.1",
+  "name": "bangla-reader",
+  "version": "3.0.0",
   "private": true,
-  "description": "Folio PDF book reader with Bangla read-aloud, OCR and a temporary MongoDB cloud shelf",
+  "description": "Bangla Reader — PDF & text reader with Bangla read-aloud, OCR and a temporary MongoDB cloud shelf",
   "engines": {
     "node": ">=18"
   },

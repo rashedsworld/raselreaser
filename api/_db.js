@@ -15,7 +15,7 @@ let clientP;
 async function db() {
   if (!process.env.MONGODB_URI) throw Object.assign(new Error('MONGODB_URI is not set'), { status: 503 });
   if (!clientP) clientP = new MongoClient(process.env.MONGODB_URI, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000 }).connect().catch(e => { clientP = null; throw e; });
-  const d = (await clientP).db(process.env.MONGODB_DB || 'folio');
+  const d = (await clientP).db(process.env.MONGODB_DB || 'folio')   // default name kept so existing deployments keep their data;
   const files = d.collection('files'), chunks = d.collection('chunks'), texts = d.collection('texts');
   if (!db.ready) {            // TTL indexes: MongoDB itself deletes expired files and their chunks
     await Promise.all([

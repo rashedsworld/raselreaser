@@ -1,5 +1,5 @@
 /* =========================================================
-   Folio — Cloud shelf  ·  cloud.js
+   Bangla Reader — Cloud shelf  ·  cloud.js
    Temporary storage of opened PDFs in MongoDB Atlas (through the Vercel API in /api).
    Files expire automatically (server TTL) and can be deleted at any time.
    Loaded after app.js — uses its globals (S, $, store, settings, toast, loader, openPdf …).

@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Folio — PDF Book Reader</title>
+  <title>Bangla Reader — বাংলা PDF ও টেক্সট রিডার</title>
+  <meta name="description" content="Bangla Reader: PDF ও টেক্সট ফাইল পড়ুন, লেখা পেস্ট করে বাংলায় শুনুন। OCR, হাইলাইট, বুকমার্ক ও নোট সহ।">
+  <meta name="theme-color" content="#0f1015">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700&display=swap" rel="stylesheet">
@@ -71,32 +74,66 @@
 <section id="landing" class="screen active">
   <div class="bg-orbs"><span></span><span></span><span></span></div>
   <header class="land-top">
-    <div class="brand"><svg class="ic"><use href="#i-book"/></svg><span>Folio</span></div>
+    <a class="brand" href="/" aria-label="Bangla Reader">
+      <span class="logo" aria-hidden="true">অ</span>
+      <span class="brand-text"><b>Bangla Reader</b><small>বাংলা রিডার</small></span>
+    </a>
     <div class="land-actions">
-      <button class="icon-btn" id="landTheme" data-tip="Theme"><svg class="ic"><use href="#i-contrast"/></svg></button>
-      <button class="icon-btn" id="landSettings" data-tip="Settings"><svg class="ic"><use href="#i-settings"/></svg></button>
+      <button class="icon-btn" id="landTheme" data-tip="Theme" aria-label="Change theme"><svg class="ic"><use href="#i-contrast"/></svg></button>
+      <button class="icon-btn" id="landSettings" data-tip="Settings" aria-label="Settings"><svg class="ic"><use href="#i-settings"/></svg></button>
     </div>
   </header>
 
   <main class="land-main">
-    <div class="eyebrow"><span>OCR</span><span>বাংলা অডিও</span><span>Cloud shelf</span></div>
-    <h1>Read any PDF <em>like a real book.</em></h1>
-    <p class="sub">পড়ুন, শুনুন, আর স্ক্যান করা বইও খুলুন। Folio turns a PDF into a page‑turning book with read‑aloud in Bangla, text recognition for scanned pages, bookmarks, notes and search.</p>
+    <div class="eyebrow"><span>PDF</span><span>TXT</span><span>OCR</span><span>বাংলা অডিও</span></div>
+    <h1>বাংলা পড়ুন, <em>শুনুন।</em></h1>
+    <p class="sub">Open a PDF or text file — or just paste some Bangla — and read it like a real book, or sit back and listen with a natural voice. Scanned books work too, with built‑in Bengali OCR.</p>
 
     <div class="open-card">
-      <label id="dropZone" class="drop-zone">
-        <input type="file" id="fileInput" accept="application/pdf,.pdf,text/plain,.txt" hidden>
-        <svg class="ic"><use href="#i-upload"/></svg>
-        <span><b>Choose a PDF or text (.txt) file</b> from your device or drop it here</span>
-      </label>
-      <div class="or"><span>or paste a link</span></div>
-      <form id="linkForm" class="link-form" autocomplete="off">
-        <svg class="ic"><use href="#i-link"/></svg>
-        <input id="linkInput" type="text" placeholder="https://drive.google.com/file/d/…/view" spellcheck="false">
-        <button type="submit" class="btn primary">Open <svg class="ic"><use href="#i-right"/></svg></button>
-      </form>
-      <p class="hint">Drive files must be shared as <b>“Anyone with the link”</b>. A free Google API key in <a href="#" id="hintSettings">Settings</a> makes loading more reliable.</p>
+      <div class="seg hometabs" role="tablist" aria-label="How do you want to start?">
+        <button role="tab" class="active" data-home="file" aria-selected="true"><svg class="ic"><use href="#i-upload"/></svg><span>Open file</span></button>
+        <button role="tab" data-home="paste" aria-selected="false"><svg class="ic"><use href="#i-headphones"/></svg><span>Paste &amp; listen</span></button>
+        <button role="tab" data-home="link" aria-selected="false"><svg class="ic"><use href="#i-link"/></svg><span>From link</span></button>
+      </div>
+
+      <div class="home-panel active" data-panel="file" role="tabpanel">
+        <label id="dropZone" class="drop-zone">
+          <input type="file" id="fileInput" accept="application/pdf,.pdf,text/plain,.txt" hidden>
+          <span class="dz-icon"><svg class="ic"><use href="#i-upload"/></svg></span>
+          <span class="dz-text"><b>Choose a PDF or .txt file</b><small>or drag &amp; drop it anywhere on this page</small></span>
+        </label>
+      </div>
+
+      <div class="home-panel" data-panel="paste" role="tabpanel" hidden>
+        <div class="paste-box">
+          <textarea id="pasteInput" rows="7" spellcheck="false" placeholder="এখানে বাংলা লেখা পেস্ট করুন বা টাইপ করুন…" aria-label="Text to listen to"></textarea>
+          <div class="paste-bar">
+            <span class="muted" id="pasteCount">0 words</span>
+            <span class="spacer"></span>
+            <button type="button" class="link-btn" id="pasteSample">Try a sample</button>
+            <button type="button" class="link-btn" id="pasteClear">Clear</button>
+            <button type="button" class="btn primary" id="pasteGo" disabled><svg class="ic"><use href="#i-headphones"/></svg>Listen <kbd>Ctrl ↵</kbd></button>
+          </div>
+        </div>
+        <p class="hint small">Your text opens as a book — page‑turning, word highlighting, speed &amp; sleep timer all work. Nothing is uploaded.</p>
+      </div>
+
+      <div class="home-panel" data-panel="link" role="tabpanel" hidden>
+        <form id="linkForm" class="link-form" autocomplete="off">
+          <svg class="ic"><use href="#i-link"/></svg>
+          <input id="linkInput" type="text" placeholder="https://drive.google.com/file/d/…/view" spellcheck="false" aria-label="Google Drive link">
+          <button type="submit" class="btn primary">Open <svg class="ic"><use href="#i-right"/></svg></button>
+        </form>
+        <p class="hint small">Drive files must be shared as <b>“Anyone with the link”</b>. A free Google API key in <a href="#" id="hintSettings">Settings</a> makes loading more reliable.</p>
+      </div>
     </div>
+
+    <ul class="features">
+      <li><span class="fi"><svg class="ic"><use href="#i-headphones"/></svg></span><b>Natural Bangla voice</b><small>Neural voices with live word highlight</small></li>
+      <li><span class="fi"><svg class="ic"><use href="#i-scan"/></svg></span><b>Scanned books</b><small>Bengali OCR on your device</small></li>
+      <li><span class="fi"><svg class="ic"><use href="#i-file"/></svg></span><b>Old Bijoy fonts</b><small>Auto‑converted to Unicode</small></li>
+      <li><span class="fi"><svg class="ic"><use href="#i-bookmark"/></svg></span><b>Bookmarks &amp; notes</b><small>Search, highlight, resume</small></li>
+    </ul>
 
     <section class="shelf" id="shelfWrap" hidden>
       <div class="recent-head">
@@ -107,8 +144,6 @@
       <label class="check"><input type="checkbox" id="cloudSave"> Keep a temporary cloud copy of PDFs I open from my device</label>
     </section>
 
-    <p class="hint small">Files are opened, searched and text‑recognised (OCR) <b>on your device</b>. Cloud copies are deleted automatically after a while, or any time you delete them. If Google blocks a direct download, Folio can fall back to public relays — turn that off in <a href="#" id="hintSettings2">Settings</a>.</p>
-
     <section class="recent" id="recentWrap" hidden>
       <div class="recent-head">
         <h2>Continue reading</h2>
@@ -116,6 +151,8 @@
       </div>
       <div class="recent-grid" id="recentGrid"></div>
     </section>
+
+    <p class="hint small foot">Files are opened, searched and text‑recognised (OCR) <b>on your device</b>. Cloud copies are deleted automatically after a while. If Google blocks a direct download, Bangla Reader can fall back to public relays — turn that off in <a href="#" id="hintSettings2">Settings</a>.</p>
   </main>
 </section>
 
@@ -338,7 +375,7 @@
         <div class="set-col">
           <label for="setApiKey"><b>Google API key</b> <small>(optional, recommended)</small></label>
           <input id="setApiKey" class="text-input" type="password" placeholder="AIza…" spellcheck="false">
-          <small class="muted">Lets Folio download public Drive files directly from Google. Create one at <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console → Credentials</a> and enable the <b>Google Drive API</b>. Stored only in this browser.</small>
+          <small class="muted">Lets Bangla Reader download public Drive files directly from Google. Create one at <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console → Credentials</a> and enable the <b>Google Drive API</b>. Stored only in this browser.</small>
         </div>
         <div class="set-row"><label><b>Allow public relays as a fallback</b><small>If Google blocks a direct download, the file is fetched through third‑party relay servers, which can see its contents. Turn off for private documents</small></label><label class="switch"><input type="checkbox" id="setRelays"><span></span></label></div>
       </div>
@@ -492,6 +529,7 @@
 <script src="textdoc.js"></script>
 <script src="ocr.js"></script>
 <script src="tools.js"></script>
+<script src="home.js"></script>
 <script src="cloud.js"></script>
 </body>
 </html>
