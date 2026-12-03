@@ -64,3 +64,8 @@ page turning, **Bangla read-aloud with word / sentence highlighting**, search, b
 - Encoding is detected: UTF-8 (with or without BOM), UTF-16, or old ANSI files (Windows-1252 — an old Bijoy `.txt` is converted to Unicode too).
 - Blank lines are paragraph breaks and always end a sentence, so headings and lines without "।" are not run together.
 - Text files can be kept on the cloud shelf like PDFs; limit 6 MB per text file. "Download original" gives back the .txt.
+
+## Voice troubleshooting (v2.2.1)
+`/api/tts` tries Microsoft's neural voice first and **automatically falls back to Google's Bangla voice** if Microsoft refuses the request
+(cloud IPs are refused from time to time). Open **`https://YOUR-SITE/api/tts?diag=1`** in the browser to see which engine works on your deployment:
+`"edge":"ok"` / `"google":"ok"`, or the exact error. If both fail, the page also shows the reason in the "Natural voice is unavailable" message.

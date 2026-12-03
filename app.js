@@ -1309,7 +1309,7 @@ function previewVoice() {
   cancelSpeech();
   if (natOn()) {
     unlockAudio();
-    natFetch(SAMPLE.bn, settings.natVoice).then(u => { const a = natAudio(); a.onended = a.onerror = a.ontimeupdate = null; a.src = u; a.play().catch(() => { }); })
+    natFetch(SAMPLE.bn, settings.natVoice).then(u => { const a = natAudio(); a.onended = a.onerror = a.ontimeupdate = null; a.src = u; a.playbackRate = natEng.get(u) === 'google' ? settings.ttsRate : 1; a.play().catch(() => { }); })
       .catch(() => { natDown.until = Date.now() + 60000; toast('Natural voice is unavailable — using your device voice'); });
     return;
   }
@@ -1336,6 +1336,8 @@ function natVoiceFor(text) {
   if ((text.match(/[A-Za-z]/g) || []).length >= 2) return natG() === 'male' ? 'en-US-GuyNeural' : 'en-US-AriaNeural';
   return null;
 }
+const natEng = new Map();              // blob url → which engine made it (the Google fallback voice has no speed control, so speed is applied while playing)
+let natWhy = '';
 const natCache = new Map();            // "voice|rate|text" → Promise<objectURL>
 function natFetch(text, voice) {
   text = window.BN ? BN.speech(text) : text;
@@ -1343,9 +1345,12 @@ function natFetch(text, voice) {
   if (natCache.has(k)) return natCache.get(k);
   const hdr = {}; const key = store.get('cloudKey', ''); if (key) hdr['x-access-key'] = key;
   const p = fetch(`/api/tts?v=${voice}&r=${rate}&t=${encodeURIComponent(text)}`, { headers: hdr })
-    .then(r => { if (!r.ok) throw new Error('tts ' + r.status); return r.blob(); })
-    .then(b => URL.createObjectURL(b));
-  p.catch(() => natCache.delete(k));
+    .then(async r => {
+      if (!r.ok) { let d = ''; try { d = (await r.json()).detail; } catch { } throw new Error(d || ('voice service answered ' + r.status)); }
+      const eng = r.headers.get('X-TTS-Engine') || 'edge', u = URL.createObjectURL(await r.blob());
+      natEng.set(u, eng); return u;
+    });
+  p.catch(e => { natCache.delete(k); natWhy = String(e && e.message || '').slice(0, 160); console.warn('[Folio] voice service:', natWhy); });
   natCache.set(k, p);
   if (natCache.size > 24) { const o = natCache.keys().next().value; natCache.get(o).then(u => URL.revokeObjectURL(u), () => { }); natCache.delete(o); }
   return p;
@@ -1364,7 +1369,7 @@ function runNatural(i, gen, voice) {
     if (gen !== S.ttsGen || !S.tts) return;
     const a = natAudio(), words = []; let m; const re = /\S+/g; while ((m = re.exec(u.text))) words.push([m.index, m[0].length]);
     const total = u.text.replace(/\s/g, '').length || 1; let wi = -1;
-    a.onended = a.onerror = null; a.src = url;
+    a.onended = a.onerror = null; a.src = url; a.playbackRate = natEng.get(url) === 'google' ? settings.ttsRate : 1;
     a.ontimeupdate = () => {                       // word highlight, estimated from the playback position
       if (gen !== S.ttsGen || !a.duration) return;
       const f = a.currentTime / a.duration; let acc = 0, idx = 0;
@@ -1377,7 +1382,7 @@ function runNatural(i, gen, voice) {
   }).catch(() => {
     if (gen !== S.ttsGen) return;
     natDown.until = Date.now() + 60000;
-    toast('Natural voice is unavailable — using your device voice');
+    toast('Natural voice is unavailable — using your device voice' + (natWhy ? ' (' + natWhy + ')' : ''));
     runDevice(i, gen);
   });
 }
