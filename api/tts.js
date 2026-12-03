@@ -1,94 +1,243 @@
-// GET /api/tts?t=<text>&v=<voice>&r=<rate %>  → audio/mpeg
-// Engine 1: Microsoft's free neural voices (msedge-tts). Engine 2 (automatic fallback): Google Translate's voice.
-// Both are unofficial services; if one is refused (this happens from cloud IPs now and then) the other answers,
-// and the reply header X-TTS-Engine says which one was used.
-// GET /api/tts?diag=1 → JSON that shows whether each engine works from this deployment (open it in the browser).
+// api/tts.js
+// GET /api/tts?t=<text>&v=<voice>&r=<rate> → audio/mpeg
+// Tries Microsoft Edge TTS first, then Google Translate TTS as a fallback.
+
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 
 const VOICES = new Set([
-  'bn-BD-NabanitaNeural', 'bn-BD-PradeepNeural', 'bn-IN-TanishaaNeural', 'bn-IN-BashkarNeural',
-  'en-US-AriaNeural', 'en-US-GuyNeural', 'en-IN-NeerjaNeural', 'en-IN-PrabhatNeural'
+  'bn-BD-NabanitaNeural',
+  'bn-BD-PradeepNeural',
+  'bn-IN-TanishaaNeural',
+  'bn-IN-BashkarNeural',
+  'en-US-AriaNeural',
+  'en-US-GuyNeural',
+  'en-IN-NeerjaNeural',
+  'en-IN-PrabhatNeural',
 ]);
 
-const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out')), ms))]);
+const message = error =>
+  String((error && error.message) || error).slice(0, 200);
+
+async function withTimeout(operation, ms, label) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+
+  try {
+    return await operation(controller.signal);
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`${label} timed out`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function edge(text, voice, rate) {
-  const synth = async () => {
+  async function synthesize() {
     const tts = new MsEdgeTTS();
-    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const out = await tts.toStream(text, { rate: (rate >= 0 ? '+' : '') + rate + '%' });
-    const stream = out.audioStream || out;
-    const parts = []; for await (const c of stream) parts.push(c);
-    const b = Buffer.concat(parts);
-    if (!b.length) throw new Error('empty audio');
-    return b;
-  };
-  try { return await withTimeout(synth(), 12000, 'Microsoft voice'); }
-  catch (e) { return await withTimeout(synth(), 12000, 'Microsoft voice'); }   // one retry: the free service drops a request now and then
+
+    await tts.setMetadata(
+      voice,
+      OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
+    );
+
+    const output = await tts.toStream(text, {
+      rate: `${rate >= 0 ? '+' : ''}${rate}%`,
+    });
+
+    const stream = output.audioStream || output;
+    const chunks = [];
+
+    for await (const chunk of stream) {
+      chunks.push(Buffer.from(chunk));
+    }
+
+    const audio = Buffer.concat(chunks);
+    if (!audio.length) throw new Error('Microsoft returned empty audio');
+
+    return audio;
+  }
+
+  try {
+    return await withTimeout(synthesize, 12000, 'Microsoft voice');
+  } catch {
+    // The service occasionally drops a request; retry once.
+    return withTimeout(synthesize, 12000, 'Microsoft voice');
+  }
 }
 
-/** Google Translate voice: ≤ 200 characters per request, so long sentences are cut at word boundaries and the MP3 pieces joined */
-function pieces(text, max = 180) {
-  const out = []; let s = text;
-  while (s.length > max) {
-    let k = Math.max(s.lastIndexOf('। ', max), s.lastIndexOf(', ', max), s.lastIndexOf('; ', max), s.lastIndexOf(' ', max));
-    if (k < 40) k = max;
-    out.push(s.slice(0, k + 1).trim()); s = s.slice(k + 1).trim();
+function splitIntoPieces(text, maxLength = 180) {
+  const pieces = [];
+  let remaining = text;
+
+  while (remaining.length > maxLength) {
+    let splitAt = Math.max(
+      remaining.lastIndexOf('। ', maxLength),
+      remaining.lastIndexOf(', ', maxLength),
+      remaining.lastIndexOf('; ', maxLength),
+      remaining.lastIndexOf(' ', maxLength)
+    );
+
+    if (splitAt < 40) splitAt = maxLength;
+
+    pieces.push(remaining.slice(0, splitAt + 1).trim());
+    remaining = remaining.slice(splitAt + 1).trim();
   }
-  if (s) out.push(s);
-  return out.filter(Boolean);
+
+  if (remaining) pieces.push(remaining);
+  return pieces.filter(Boolean);
 }
+
 async function google(text, voice) {
-  const tl = voice.slice(0, 2);                                               // bn-… → bn, en-… → en
-  const bufs = [];
-  for (const q of pieces(text)) {
-    const r = await withTimeout(fetch(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(q)}`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Referer': 'https://translate.google.com/' }
-    }), 10000, 'Google voice');
-    if (!r.ok) throw new Error('Google voice answered ' + r.status);
-    bufs.push(Buffer.from(await r.arrayBuffer()));
-  }
-  const b = Buffer.concat(bufs);
-  if (!b.length) throw new Error('empty audio');
-  return b;
-}
+  const language = voice.slice(0, 2);
+  const audioChunks = [];
 
-const msg = e => String((e && e.message) || e).slice(0, 200);
+  for (const piece of splitIntoPieces(text)) {
+    const url =
+      'https://translate.google.com/translate_tts' +
+      `?ie=UTF-8&client=tw-ob&tl=${language}&q=${encodeURIComponent(piece)}`;
+
+    const response = await withTimeout(
+      signal =>
+        fetch(url, {
+          signal,
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36',
+            Referer: 'https://translate.google.com/',
+          },
+        }),
+      10000,
+      'Google voice'
+    );
+
+    if (!response.ok) {
+      throw new Error(`Google voice answered ${response.status}`);
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    const audio = Buffer.from(await response.arrayBuffer());
+
+    // Reject successful HTML/text error pages instead of passing them to the audio player.
+    if (!audio.length || !contentType.toLowerCase().includes('audio/')) {
+      throw new Error(
+        `Google returned a non-audio response (${contentType || 'unknown content type'})`
+      );
+    }
+
+    audioChunks.push(audio);
+  }
+
+  const result = Buffer.concat(audioChunks);
+  if (!result.length) throw new Error('Google returned empty audio');
+
+  return result;
+}
 
 module.exports = async (req, res) => {
   try {
-    const need = process.env.ACCESS_KEY;
-    if (need && req.headers['x-access-key'] !== need) return res.status(401).json({ error: 'Access key required' });
+    const requiredKey = process.env.ACCESS_KEY;
 
-    if (req.query.diag) {                                                       // open /api/tts?diag=1 to see what works on your deployment
-      const sample = 'আমি বাংলায় গান গাই', r = { node: process.version, edge: 'ok', google: 'ok' };
-      try { r.edgeBytes = (await edge(sample, 'bn-BD-NabanitaNeural', 0)).length; } catch (e) { r.edge = msg(e); }
-      try { r.googleBytes = (await google(sample, 'bn-BD-NabanitaNeural')).length; } catch (e) { r.google = msg(e); }
-      return res.status(200).setHeader('Cache-Control', 'no-store').json(r);
+    if (requiredKey && req.headers['x-access-key'] !== requiredKey) {
+      return res.status(401).json({ error: 'Access key required' });
     }
 
-    // the text goes into an SSML document: drop invisible characters and the characters that would break the markup
-    let text = String(req.query.t || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F​‌﻿­⁠]/g, '').replace(/\s+/g, ' ').trim().slice(0, 700);
-    const bn = (text.match(/[ঀ-৿]/g) || []).length > 2;
-    text = text.replace(/&/g, bn ? ' এবং ' : ' and ').replace(/[<>"]/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    if (req.query.diag) {
+      const sample = 'আমি বাংলায় গান গাই';
+      const diagnostic = {
+        node: process.version,
+        edge: 'ok',
+        google: 'ok',
+      };
+
+      try {
+        diagnostic.edgeBytes = (
+          await edge(sample, 'bn-BD-NabanitaNeural', 0)
+        ).length;
+      } catch (error) {
+        diagnostic.edge = message(error);
+      }
+
+      try {
+        diagnostic.googleBytes = (
+          await google(sample, 'bn-BD-NabanitaNeural')
+        ).length;
+      } catch (error) {
+        diagnostic.google = message(error);
+      }
+
+      return res
+        .status(200)
+        .setHeader('Cache-Control', 'no-store')
+        .json(diagnostic);
+    }
+
+    let text = String(req.query.t || '')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u200B\u200C\uFEFF\u00AD\u2060]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 700);
+
+    const isBangla = (text.match(/[ঀ-৿]/g) || []).length > 2;
+
+    text = text
+      .replace(/&/g, isBangla ? ' এবং ' : ' and ')
+      .replace(/[<>"]/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
     const voice = String(req.query.v || '');
-    const rate = Math.max(-50, Math.min(100, Math.round(+req.query.r || 0)));
-    if (!text || !/[\p{L}\p{N}]/u.test(text) || !VOICES.has(voice)) return res.status(400).json({ error: 'Bad request' });
+    const requestedRate = Number(req.query.r);
+    const rate = Math.max(
+      -50,
+      Math.min(100, Number.isFinite(requestedRate) ? Math.round(requestedRate) : 0)
+    );
 
-    let buf, engine = 'edge', why = '';
-    try { buf = await edge(text, voice, rate); }
-    catch (e1) {
-      why = msg(e1); console.error('tts edge failed:', why);
-      try { buf = await google(text, voice); engine = 'google'; }
-      catch (e2) { console.error('tts google failed:', msg(e2)); return res.status(502).json({ error: 'Natural voice is unavailable right now', detail: `Microsoft: ${why} · Google: ${msg(e2)}` }); }
+    if (!text || !/[\p{L}\p{N}]/u.test(text) || !VOICES.has(voice)) {
+      return res.status(400).json({ error: 'Bad request' });
     }
 
-    res.status(200).setHeader('Content-Type', 'audio/mpeg').setHeader('X-TTS-Engine', engine);
-    // identical sentences are cached by the browser and Vercel's CDN, so repeats cost nothing
-    res.setHeader('Cache-Control', need ? 'private, max-age=86400' : 'public, max-age=86400, s-maxage=2592000, immutable');
-    res.send(buf);
-  } catch (e) {
-    console.error('tts', msg(e));
-    res.status(502).json({ error: 'Natural voice is unavailable right now', detail: msg(e) });
+    let audio;
+    let engine = 'edge';
+    let microsoftError = '';
+
+    try {
+      audio = await edge(text, voice, rate);
+    } catch (error) {
+      microsoftError = message(error);
+      console.error('tts edge failed:', microsoftError);
+
+      try {
+        audio = await google(text, voice);
+        engine = 'google';
+      } catch (googleError) {
+        console.error('tts google failed:', message(googleError));
+
+        return res.status(502).json({
+          error: 'Natural voice is unavailable right now',
+          detail: `Microsoft: ${microsoftError} · Google: ${message(googleError)}`,
+        });
+      }
+    }
+
+    res.status(200);
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('X-TTS-Engine', engine);
+    res.setHeader(
+      'Cache-Control',
+      requiredKey
+        ? 'private, max-age=86400'
+        : 'public, max-age=86400, s-maxage=2592000, immutable'
+    );
+
+    return res.send(audio);
+  } catch (error) {
+    console.error('tts', message(error));
+    return res.status(502).json({
+      error: 'Natural voice is unavailable right now',
+      detail: message(error),
+    });
   }
 };
