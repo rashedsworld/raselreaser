@@ -1,8 +1,16 @@
 /* =========================================================
-   Folio — PDF Book Reader  ·  app.js
+   Bangla Reader — PDF Book Reader  ·  app.js
    Google Drive link → realistic book view (PDF.js + custom 3D page flip)
    ========================================================= */
 'use strict';
+// one-time migration from the old "folio:" keys
+try {
+  if (!localStorage.getItem('bnr:migrated')) {
+    Object.keys(localStorage).filter(k => k.startsWith('folio:')).forEach(k => { if (localStorage.getItem('bnr:' + k.slice(6)) === null) localStorage.setItem('bnr:' + k.slice(6), localStorage.getItem(k)); });
+    localStorage.setItem('bnr:migrated', '1');
+  }
+} catch { }
+
 
 /* Built-in Google API key (used when no key is saved in Settings).
    NOTE: anything in client-side code is visible to visitors — restrict this key in Google Cloud Console
@@ -28,9 +36,9 @@ const setUrl = u => { try { history.replaceState(null, '', u); } catch { /* igno
 const baseUrl = () => location.href.split(/[?#]/)[0];
 
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('folio:' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('folio:' + k, JSON.stringify(v)); } catch { /* quota */ } },
-  del(k) { try { localStorage.removeItem('folio:' + k); } catch { } }
+  get(k, d) { try { const v = localStorage.getItem('bnr:' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('bnr:' + k, JSON.stringify(v)); } catch { /* quota */ } },
+  del(k) { try { localStorage.removeItem('bnr:' + k); } catch { } }
 };
 
 /* ---------- settings ---------- */
@@ -45,7 +53,7 @@ const saveSettings = () => store.set('settings', settings);
 /* respect "reduce motion": page turns become near-instant */
 const flipMs = () => (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 120 : settings.flipMs;
 /* optional feature modules (ocr.js, tools.js) register global hooks; a failing hook never breaks the reader */
-const hook = (names, ...a) => names.split(' ').forEach(n => { try { if (typeof window[n] === 'function') window[n](...a); } catch (e) { console.warn('[Folio] hook', n, e); } });
+const hook = (names, ...a) => names.split(' ').forEach(n => { try { if (typeof window[n] === 'function') window[n](...a); } catch (e) { console.warn('[Bangla Reader] hook', n, e); } });
 
 /* ---------- state ---------- */
 const S = {
@@ -249,7 +257,7 @@ async function tryAttempts(attempts, meta, title) {
     } catch (e) {
       if (ctrl.signal.aborted) return;
       log.push(`${a.name}: ${e.message}`);
-      console.warn('[Folio]', a.name, e);
+      console.warn('[Bangla Reader]', a.name, e);
     }
   }
   loader.hide();
@@ -317,7 +325,7 @@ function showLoadError(err, log = []) {
     <p class="err-msg">${esc(err && err.message || 'Unknown error')}</p>
     <ol class="tips">
       <li>In Google Drive, open <b>Share → General access</b> and choose <b>“Anyone with the link”</b>.</li>
-      <li>Add a free <b>Google API key</b> in Settings — Folio then downloads straight from Google without relays.</li>
+      <li>Add a free <b>Google API key</b> in Settings — Bangla Reader then downloads straight from Google without relays.</li>
       <li>Or download the PDF and open it here with <b>Choose a PDF</b>.</li>
     </ol>${logHtml}`,
     [{ label: 'Open settings', action: () => openModal('settingsModal') },
@@ -366,7 +374,7 @@ async function openPdf(bytes, meta) {
     $('#docMeta').textContent = `${S.n} pages${meta.source.type === 'drive' ? ' · Google Drive' : meta.source.type === 'local' ? (S.isText ? ' · Text file' : ' · Local file') : meta.source.type === 'cloud' ? ' · Cloud shelf' : ''}`;
     $('#pageTotal').textContent = S.n;
     el.scrubber.max = S.n;
-    document.title = S.title + ' — Folio';
+    document.title = S.title + ' — Bangla Reader';
     if (meta.source.type === 'drive') setUrl('?drive=' + driveParam(meta.source));
 
     showScreen('reader'); updateWake();
@@ -410,7 +418,7 @@ function goHome() {
   $('#btnFocus').classList.remove('active');
   showScreen('landing'); updateWake();
   setUrl(baseUrl());
-  document.title = 'Folio — PDF Book Reader';
+  document.title = 'Bangla Reader — PDF Book Reader';
   renderRecent();
 }
 
@@ -536,7 +544,7 @@ async function showCurrent() {
     else { setSlot(el.slotL, null, null); setSlot(el.slotR, canv[0], pages[0]); }
     afterPageChange();
     prefetch();
-  } catch (e) { if (S.pdf) console.warn('[Folio] render', e); }
+  } catch (e) { if (S.pdf) console.warn('[Bangla Reader] render', e); }
 }
 
 const prefetch = debounce(() => {
@@ -645,7 +653,7 @@ async function flip(dir) {
     }
     S.page = target;
   } catch (e) {
-    if (S.pdf) console.warn('[Folio] flip', e);
+    if (S.pdf) console.warn('[Bangla Reader] flip', e);
   } finally {
     S.flipping = false;
   }
@@ -1121,7 +1129,7 @@ async function pageText(i) {
   const tc = await page.getTextContent();
   let items = tc.items.filter(it => 'str' in it), bn = null;
   // Bangla engine: legacy Bijoy → Unicode, mis-ordered vowel signs repaired, unreadable pages flagged
-  if (window.BN) { try { bn = BN.prepare(items, page, settings); items = bn.items; } catch (e) { console.warn('[Folio] BN.prepare', e); } }
+  if (window.BN) { try { bn = BN.prepare(items, page, settings); items = bn.items; } catch (e) { console.warn('[Bangla Reader] BN.prepare', e); } }
   let text = '', last = null;
   const segs = [];
   for (const it of items) {
@@ -1350,7 +1358,7 @@ function natFetch(text, voice) {
       const eng = r.headers.get('X-TTS-Engine') || 'edge', u = URL.createObjectURL(await r.blob());
       natEng.set(u, eng); return u;
     });
-  p.catch(e => { natCache.delete(k); natWhy = String(e && e.message || '').slice(0, 160); console.warn('[Folio] voice service:', natWhy); });
+  p.catch(e => { natCache.delete(k); natWhy = String(e && e.message || '').slice(0, 160); console.warn('[Bangla Reader] voice service:', natWhy); });
   natCache.set(k, p);
   if (natCache.size > 24) { const o = natCache.keys().next().value; natCache.get(o).then(u => URL.revokeObjectURL(u), () => { }); natCache.delete(o); }
   return p;
@@ -1818,7 +1826,7 @@ function initSettingsUI() {
   $('#setCover').addEventListener('change', e => { settings.cover = e.target.checked; saveSettings(); if (S.pdf && S.mode === 'spread') showCurrent(); });
   $('#clearAll').onclick = () => {
     if (!confirm('Delete all recent books, reading positions, bookmarks and notes?')) return;
-    Object.keys(localStorage).filter(k => k.startsWith('folio:') && k !== 'folio:settings').forEach(k => localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k => k.startsWith('bnr:') && k !== 'bnr:settings').forEach(k => localStorage.removeItem(k));
     S.bookmarks = []; S.notes = {}; S.hls = {}; S.ocr = {}; S.textCache.clear(); renderMarks(); renderNotesList(); renderRecent();
     hook('ocrCleared annCleared');
     toast('Saved data cleared');

@@ -1,5 +1,5 @@
 /* =========================================================
-   Folio — plain-text books  ·  textdoc.js
+   Bangla Reader — plain-text books  ·  textdoc.js
    Turns a .txt file into a "document" with the same interface as a pdf.js document
    (numPages, getPage → viewport / render / getTextContent), so the reader's page turning,
    Bangla read-aloud with highlighting, search, bookmarks, notes and the MongoDB text store

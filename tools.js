@@ -1,5 +1,5 @@
 /* =========================================================
-   Folio — reading tools  ·  tools.js
+   Bangla Reader — reading tools  ·  tools.js
    Highlighter (works on scanned books too, via OCR text), highlights drawer
    + Markdown export, reading ruler, copy page text, data backup, accessibility.
    Loaded after app.js — uses its globals (S, el, $, store, settings …).
@@ -184,7 +184,7 @@ function exportMarkdown() {
   if (!S.pdf) return;
   const hls = allHls(), notePages = Object.keys(S.notes).map(Number).sort((a, b) => a - b), marks = S.bookmarks.slice().sort((a, b) => a.page - b.page);
   if (!hls.length && !notePages.length && !marks.length) { toast('Nothing to export yet'); return; }
-  let md = `# ${S.title}\n\n_Exported from Folio · ${new Date().toLocaleString()}_\n`;
+  let md = `# ${S.title}\n\n_Exported from Bangla Reader · ${new Date().toLocaleString()}_\n`;
   if (hls.length) md += `\n## Highlights\n\n` + hls.map(h => `- **p. ${h.p}** — “${h.t}”`).join('\n') + '\n';
   if (notePages.length) md += `\n## Notes\n\n` + notePages.map(p => `### Page ${p}\n\n${S.notes[p]}\n`).join('\n');
   if (marks.length) md += `\n## Bookmarks\n\n` + marks.map(b => `- Page ${b.page}`).join('\n') + '\n';
@@ -221,17 +221,17 @@ function rulerTo(node) {
 /* ---------- backup / restore of notes, bookmarks, highlights, positions ---------- */
 function exportData() {
   const o = {};
-  Object.keys(localStorage).filter(k => k.startsWith('folio:') && k !== 'folio:settings').forEach(k => { o[k] = localStorage.getItem(k); });
-  downloadBlob(new Blob([JSON.stringify({ folio: 1, exported: Date.now(), data: o })], { type: 'application/json' }), 'folio-backup.json');
+  Object.keys(localStorage).filter(k => k.startsWith('bnr:') && k !== 'bnr:settings').forEach(k => { o[k] = localStorage.getItem(k); });
+  downloadBlob(new Blob([JSON.stringify({ bnr: 1, exported: Date.now(), data: o })], { type: 'application/json' }), 'bangla-reader-backup.json');
   toast('Backup saved');
 }
 async function importData(file) {
   try {
     const j = JSON.parse(await file.text());
-    if (!j || !j.folio || !j.data) throw new Error('not a Folio backup');
-    Object.entries(j.data).forEach(([k, v]) => { if (k.startsWith('folio:') && k !== 'folio:settings' && typeof v === 'string') localStorage.setItem(k, v); });
+    if (!j || !j.bnr || !j.data) throw new Error('not a Bangla Reader backup');
+    Object.entries(j.data).forEach(([k, v]) => { if (k.startsWith('bnr:') && k !== 'bnr:settings' && typeof v === 'string') localStorage.setItem(k, v); });
     renderRecent(); toast('Backup restored — reopen your book to see it');
-  } catch (e) { toast('That file isn’t a valid Folio backup'); }
+  } catch (e) { toast('That file isn’t a valid Bangla Reader backup'); }
 }
 
 /* ---------- hooks / menu ---------- */

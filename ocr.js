@@ -1,5 +1,5 @@
 /* =========================================================
-   Folio — OCR (text recognition for scanned PDFs)  ·  ocr.js
+   Bangla Reader — OCR (text recognition for scanned PDFs)  ·  ocr.js
    Runs entirely in the browser with Tesseract.js (loaded on first use).
    Results are cached in IndexedDB and merged into the page text, so
    search, highlights, read-aloud and copy all work on scanned pages.
@@ -165,7 +165,7 @@ async function ocrRun() {
           OCR.done++; afterOcr(p);
         }
       } catch (e) {
-        console.warn('[Folio] OCR page', p, e);
+        console.warn('[Bangla Reader] OCR page', p, e);
         OCR.failed++;
         if (e && e.fatal) { OCR.q = []; OCR.total = OCR.done + OCR.skipped + OCR.failed; toast('OCR couldn’t start: ' + e.message); }
       }
@@ -246,7 +246,7 @@ async function detectScanned() {
   const oddFont = Object.values(S.bn || {}).some(b => b && b.junk);
   openDialog(oddFont ? 'Bangla text can’t be read directly' : 'This looks like a scanned book', `
     <p>${oddFont ? 'These pages use an old Bangla font (or have no real text), so their text can’t be spoken correctly.' : 'Its pages are pictures, so search, copy and read‑aloud can’t see the text yet.'}</p>
-    <p style="margin-top:8px">Folio can recognise the text <b>on your device</b> — nothing is uploaded. The first run downloads the OCR engine and language data (about 10–20&nbsp;MB, once).</p>
+    <p style="margin-top:8px">Bangla Reader can recognise the text <b>on your device</b> — nothing is uploaded. The first run downloads the OCR engine and language data (about 10–20&nbsp;MB, once).</p>
     <div class="set-row" style="border:0;padding-bottom:0"><label><b>Book language</b></label><select id="dlgOcrLang" class="text-input select">${opts}</select></div>`,
     [{ label: 'Not now' },
      { label: 'Recognise this book', primary: true, action: () => { settings.ocrLang = $('#dlgOcrLang').value; settings.ocrOk = true; saveSettings(); ocrAllFromHere(); } }]);

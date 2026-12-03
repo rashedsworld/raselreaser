@@ -1,5 +1,5 @@
 /* =========================================================
-   Folio — Bangla text engine  ·  bangla.js
+   Bangla Reader — Bangla text engine  ·  bangla.js
    1. Detects what kind of text a PDF page really holds (Unicode Bangla, legacy Bijoy/SutonnyMJ,
       English, or unreadable "junk") instead of calling everything that isn't Bangla "English".
    2. Converts legacy Bijoy text to Unicode and repairs mis-ordered Unicode Bangla.
@@ -210,7 +210,7 @@
         BN.prefetchAll();
       } catch (e) {
         if ([404, 503].includes(e.status)) ST.off = true;                     // shelf not configured → run without storage
-        else if (e.status !== 401) console.warn('[Folio] text load', e);
+        else if (e.status !== 401) console.warn('[Bangla Reader] text load', e);
       }
     };
     /** a page's final text was computed → queue it for saving */
@@ -263,7 +263,7 @@
         const opts = OCR_LANGS.map(([c, n]) => `<option value="${c}"${c === 'eng+ben' ? ' selected' : ''}>${esc(n)}</option>`).join('');
         openDialog('Bangla text can’t be read directly', `
           <p>This page uses an old Bangla font (or has no real text), so the text inside the PDF can’t be spoken correctly.</p>
-          <p style="margin-top:8px">Folio can <b>recognise the text on your device</b> (OCR, one-time download of about 10–20&nbsp;MB), then read it aloud in Bangla and save it to your cloud shelf.</p>
+          <p style="margin-top:8px">Bangla Reader can <b>recognise the text on your device</b> (OCR, one-time download of about 10–20&nbsp;MB), then read it aloud in Bangla and save it to your cloud shelf.</p>
           <div class="set-row" style="border:0;padding-bottom:0"><label><b>Book language</b></label><select id="dlgBnLang" class="text-input select">${opts}</select></div>`,
           [{ label: 'Not now' }, { label: 'Recognise & read', primary: true, action: () => { settings.ocrLang = $('#dlgBnLang').value; settings.ocrOk = true; saveSettings(); ocrQueue(bad, { front: true, force: true }); toast('Recognising text — reading will start by itself'); } }]);
       }

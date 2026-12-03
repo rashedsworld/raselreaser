@@ -69,3 +69,10 @@ page turning, **Bangla read-aloud with word / sentence highlighting**, search, b
 `/api/tts` tries Microsoft's neural voice first and **automatically falls back to Google's Bangla voice** if Microsoft refuses the request
 (cloud IPs are refused from time to time). Open **`https://YOUR-SITE/api/tts?diag=1`** in the browser to see which engine works on your deployment:
 `"edge":"ok"` / `"google":"ok"`, or the exact error. If both fail, the page also shows the reason in the "Natural voice is unavailable" message.
+
+## v3 — renamed to Bangla Reader, merged with Shruti, new UI
+- **One app:** the old Shruti "paste text → audio" page is now the **Paste & listen** tab on the home screen. Pasted text opens as a book and starts reading at once
+  (natural voice, word highlighting, speed, sleep timer, bookmarks). Draft text is kept in the browser. `Ctrl/⌘ + Enter` starts listening.
+- **New home screen:** tabs (Open file · Paste & listen · From link), a new logo and favicon, emerald/sky colours, feature cards, better mobile layout, reduced-motion support.
+- **Upgrade notes:** settings, bookmarks and notes from the old "folio:" browser storage are copied automatically on first load.
+  The MongoDB database name still defaults to `folio` (set `MONGODB_DB` to change it) so existing shelves keep working.
